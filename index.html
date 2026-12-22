@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高校物理：レンズの写像公式シミュレーター</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter & Noto Sans JP) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        /* カスタムレンジスライダーのスタイル */
+        input[type=range] {
+            appearance: none;
+            -moz-appearance: none;
+            width: 100%;
+            background: transparent;
+            padding: 10px 0;
+            touch-action: pan-y;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            appearance: none;
+            height: 28px;
+            width: 28px;
+            border-radius: 50%;
+            background: #2563eb;
+            cursor: pointer;
+            margin-top: -10px;
+            box-shadow: 0 2px 6px rgba(37,99,235,0.35);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-moz-range-thumb {
+            appearance: none;
+            border: none;
+            height: 28px;
+            width: 28px;
+            border-radius: 50%;
+            background: #2563eb;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(37,99,235,0.35);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover,
+        input[type=range]:active::-webkit-slider-thumb {
+            transform: scale(1.12);
+        }
+        input[type=range]::-moz-range-thumb:hover,
+        input[type=range]:active::-moz-range-thumb {
+            transform: scale(1.12);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+        input[type=range]::-moz-range-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+        /* 数式フォントの調整 */
+        .math-font {
+            font-family: 'Times New Roman', Times, serif;
+            font-style: italic;
+        }
+        .math-num {
+            font-family: 'Inter', sans-serif;
+            font-style: normal;
+        }
+        canvas {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+                <h1 class="text-lg sm:text-xl font-bold text-slate-800 flex items-center gap-2">
+                    <span class="inline-block w-3 h-3 rounded-full bg-blue-600"></span>
+                    レンズの写像公式シミュレーター
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-500">高校物理：凸レンズ・凹レンズの結像と作図の原理</p>
+            </div>
+            <!-- レンズ切り替えボタン -->
+            <div class="flex bg-slate-100 p-1 rounded-xl self-start sm:self-auto" role="group">
+                <button id="btn-convex" class="px-4 py-2.5 sm:py-2 rounded-lg text-sm font-semibold transition-all bg-white text-blue-600 shadow-sm min-h-[44px]">
+                    凸レンズ (f &gt; 0)
+                </button>
+                <button id="btn-concave" class="px-4 py-2.5 sm:py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 min-h-[44px]">
+                    凹レンズ (f &lt; 0)
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- 左・上側：キャンバスエリア (8カラム) -->
+        <div class="lg:col-span-8 flex flex-col gap-4">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                <!-- キャンバスツールバー -->
+                <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-4 text-xs font-medium text-slate-600">
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-red-500 inline-block"></span>光線1 (平行→焦点)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-emerald-500 inline-block"></span>光線2 (中心直進)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-blue-500 inline-block"></span>光線3 (焦点→平行)</span>
+                    </div>
+                    <button id="btn-animate" class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors min-h-[44px]">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+                        </svg>
+                        光線をアニメーション表示
+                    </button>
+                </div>
+
+                <!-- HTML5 Canvas -->
+                <div id="canvas-container" class="relative w-full h-[380px] sm:h-[440px] md:h-[460px] bg-white cursor-grab active:cursor-grabbing">
+                    <canvas id="lensCanvas" class="w-full h-full block"></canvas>
+                </div>
+
+                <!-- 凡例・ステータスバー -->
+                <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                    <div class="flex items-center gap-4">
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 bg-slate-800 rounded-sm inline-block"></span> 物体
+                        </span>
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 bg-purple-600 rounded-sm inline-block"></span> 実像 (実線)
+                        </span>
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 bg-purple-300 border border-dashed border-purple-600 rounded-sm inline-block"></span> 虚像 (点線)
+                        </span>
+                    </div>
+                    <span id="hint-text" class="text-slate-500 italic">物体をドラッグするか、スライダーを動かして観察しましょう</span>
+                </div>
+            </div>
+
+            <!-- 操作コントロールパネル -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 grid grid-cols-1 sm:grid-cols-3 gap-6">
+                <!-- 物体までの距離 a -->
+                <div class="space-y-2">
+                    <div class="flex justify-between items-baseline">
+                        <label for="slider-a" class="text-sm font-semibold text-slate-700">物体の距離 <span class="math-font text-base">a</span></label>
+                        <span id="val-a" class="text-sm font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">150</span>
+                    </div>
+                    <input type="range" id="slider-a" min="30" max="280" step="1" value="150">
+                    <div class="flex justify-between text-[11px] text-slate-400">
+                        <span>近い (30)</span>
+                        <span>遠い (280)</span>
+                    </div>
+                </div>
+
+                <!-- 焦点距離 |f| -->
+                <div class="space-y-2">
+                    <div class="flex justify-between items-baseline">
+                        <label for="slider-f" class="text-sm font-semibold text-slate-700">焦点距離 <span class="math-font text-base">|f|</span></label>
+                        <span id="val-f" class="text-sm font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">80</span>
+                    </div>
+                    <input type="range" id="slider-f" min="40" max="140" step="1" value="80">
+                    <div class="flex justify-between text-[11px] text-slate-400">
+                        <span>短い (40)</span>
+                        <span>長い (140)</span>
+                    </div>
+                </div>
+
+                <!-- 物体の高さ h -->
+                <div class="space-y-2">
+                    <div class="flex justify-between items-baseline">
+                        <label for="slider-h" class="text-sm font-semibold text-slate-700">物体の高さ <span class="math-font text-base">h</span></label>
+                        <span id="val-h" class="text-sm font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">60</span>
+                    </div>
+                    <input type="range" id="slider-h" min="20" max="110" step="1" value="60">
+                    <div class="flex justify-between text-[11px] text-slate-400">
+                        <span>低い (20)</span>
+                        <span>高い (110)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右・下側：数式・解説パネル (4カラム) -->
+        <div class="lg:col-span-4 flex flex-col gap-4">
+            <!-- レンズの公式カード -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col gap-4">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2">レンズの写像公式</h2>
+
+                <!-- 公式表示 -->
+                <div class="bg-slate-50 rounded-xl p-4 flex items-center justify-center gap-3 text-2xl sm:text-3xl text-slate-800 border border-slate-100">
+                    <div class="flex flex-col items-center">
+                        <span class="math-num text-lg border-b-2 border-slate-800 px-1.5 leading-tight">1</span>
+                        <span class="math-font leading-tight">a</span>
+                    </div>
+                    <span class="math-num">+</span>
+                    <div class="flex flex-col items-center">
+                        <span class="math-num text-lg border-b-2 border-slate-800 px-1.5 leading-tight">1</span>
+                        <span class="math-font leading-tight">b</span>
+                    </div>
+                    <span class="math-num">=</span>
+                    <div class="flex flex-col items-center">
+                        <span class="math-num text-lg border-b-2 border-slate-800 px-1.5 leading-tight">1</span>
+                        <span class="math-font leading-tight">f</span>
+                    </div>
+                </div>
+
+                <!-- 数値代入式 -->
+                <div class="text-center text-sm text-slate-600 bg-blue-50/50 rounded-lg p-3 border border-blue-100">
+                    <div class="text-xs text-slate-500 mb-1.5">現在の値を代入</div>
+                    <div id="formula-substitution" class="flex items-center justify-center gap-2 text-lg font-medium text-slate-800">
+                        <!-- JSで動的生成 -->
+                    </div>
+                </div>
+
+                <!-- 計算結果グリッド -->
+                <div class="grid grid-cols-1 gap-3 pt-1">
+                    <!-- 像の位置 b -->
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                        <span class="text-sm text-slate-600 font-medium">像の位置 <span class="math-font text-base">b</span></span>
+                        <span id="res-b" class="text-base font-bold text-slate-900">171.4</span>
+                    </div>
+
+                    <!-- 倍率 m -->
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                        <span class="text-sm text-slate-600 font-medium">倍率 <span class="math-font text-base">m</span> = |<span class="math-font">b/a</span>|</span>
+                        <span id="res-m" class="text-base font-bold text-slate-900">1.14 倍</span>
+                    </div>
+
+                    <!-- 像の種類 -->
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                        <span class="text-sm text-slate-600 font-medium">像の種類</span>
+                        <span id="res-type" class="text-sm font-bold px-2.5 py-1 rounded-full bg-purple-100 text-purple-700">倒立実像</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 解説・ポイントカード -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex-grow">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2 mb-3">観察のポイント</h2>
+                <div id="explanation-box" class="text-sm text-slate-600 leading-relaxed space-y-2">
+                    <!-- JSで動的更新 -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * 状態管理
+         */
+        const state = {
+            lensType: 'convex', // 'convex' (凸) or 'concave' (凹)
+            a: 150,             // 物体からレンズまでの距離 (常に正)
+            fAbs: 80,           // 焦点距離の絶対値 |f|
+            h: 60,              // 物体の高さ
+            isAnimating: false,
+            animProgress: 3,    // 0〜3 (0〜1: 光線1, 1〜2: 光線2, 2〜3: 光線3)
+            lastTime: 0,
+            isDraggingObject: false
+        };
+
+        // DOM要素の取得
+        const canvas = document.getElementById('lensCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvas-container');
+
+        const btnConvex = document.getElementById('btn-convex');
+        const btnConcave = document.getElementById('btn-concave');
+        const btnAnimate = document.getElementById('btn-animate');
+
+        const sliderA = document.getElementById('slider-a');
+        const sliderF = document.getElementById('slider-f');
+        const sliderH = document.getElementById('slider-h');
+
+        const valA = document.getElementById('val-a');
+        const valF = document.getElementById('val-f');
+        const valH = document.getElementById('val-h');
+
+        const formulaSub = document.getElementById('formula-substitution');
+        const resB = document.getElementById('res-b');
+        const resM = document.getElementById('res-m');
+        const resType = document.getElementById('res-type');
+        const explanationBox = document.getElementById('explanation-box');
+
+        // キャンバスサイズ（論理ピクセル）
+        let width = 0;
+        let height = 0;
+        let centerX = 0;
+        let centerY = 0;
+
+        /**
+         * キャンバスのリサイズ処理（高DPIディスプレイ対応）
+         */
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            width = rect.width;
+            height = rect.height;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            centerX = width / 2;
+            centerY = height / 2;
+
+            draw();
+        }
+
+        /**
+         * レンズの公式による物理計算
+         */
+        function calculatePhysics() {
+            const f = state.lensType === 'convex' ? state.fAbs : -state.fAbs;
+            const a = state.a;
+            const h = state.h;
+
+            const invB = (1 / f) - (1 / a);
+            const isInfinity = Math.abs(invB) < 0.0001;
+            const b = isInfinity ? Infinity : 1 / invB;
+            const m = isInfinity ? Infinity : Math.abs(b / a);
+            const hImg = isInfinity ? Infinity : -(b / a) * h;
+
+            let imageType = '';
+            if (isInfinity) {
+                imageType = '像なし（無限遠）';
+            } else if (b > 0) {
+                imageType = '倒立実像';
+            } else {
+                imageType = '正立虚像';
+            }
+
+            return { f, a, h, b, m, hImg, isInfinity, imageType };
+        }
+
+        /**
+         * 数式・結果UIの更新
+         */
+        function updateUI(phys) {
+            valA.textContent = state.a;
+            valF.textContent = state.fAbs;
+            valH.textContent = state.h;
+
+            const fDisplay = phys.f > 0 ? `${phys.f}` : `(${phys.f})`;
+            const bDisplay = phys.isInfinity ? '∞' : (phys.b < 0 ? `(${phys.b.toFixed(1)})` : `${phys.b.toFixed(1)}`);
+
+            formulaSub.innerHTML = `
+                <div class="flex flex-col items-center">
+                    <span class="text-xs border-b border-slate-700 px-1 leading-tight">1</span>
+                    <span class="text-sm font-semibold leading-tight">${phys.a}</span>
+                </div>
+                <span>+</span>
+                <div class="flex flex-col items-center">
+                    <span class="text-xs border-b border-slate-700 px-1 leading-tight">1</span>
+                    <span class="text-sm font-semibold leading-tight text-purple-700">${bDisplay}</span>
+                </div>
+                <span>=</span>
+                <div class="flex flex-col items-center">
+                    <span class="text-xs border-b border-slate-700 px-1 leading-tight">1</span>
+                    <span class="text-sm font-semibold leading-tight text-blue-700">${fDisplay}</span>
+                </div>
+            `;
+
+            if (phys.isInfinity) {
+                resB.textContent = '像は無限遠にできる（結像しない）';
+                resB.className = 'text-xs font-bold text-amber-600 text-right';
+                resM.textContent = '—';
+                resType.textContent = '像なし';
+                resType.className = 'text-sm font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700';
+            } else {
+                resB.textContent = `${phys.b.toFixed(1)} ${phys.b > 0 ? '(レンズの後ろ)' : '(レンズの前)'}`;
+                resB.className = 'text-sm font-bold text-slate-900';
+                resM.textContent = `${phys.m.toFixed(2)} 倍`;
+                resType.textContent = phys.imageType;
+                if (phys.b > 0) {
+                    resType.className = 'text-sm font-bold px-2.5 py-1 rounded-full bg-purple-100 text-purple-700';
+                } else {
+                    resType.className = 'text-sm font-bold px-2.5 py-1 rounded-full bg-sky-100 text-sky-700';
+                }
+            }
+
+            if (state.lensType === 'convex') {
+                if (phys.isInfinity) {
+                    explanationBox.innerHTML = `<p><strong class="text-amber-600">焦点の位置 (a = f)</strong>：物体を焦点に置くと、レンズを通った光線は互いに平行になり、どこまで進んでも交わりません。</p>`;
+                } else if (phys.a > 2 * phys.f) {
+                    explanationBox.innerHTML = `<p><strong>a &gt; 2f のとき</strong>：レンズの後方に、物体より<span class="text-purple-700 font-semibold">縮小された倒立実像</span>ができます。カメラの原理です。</p>`;
+                } else if (Math.abs(phys.a - 2 * phys.f) < 2) {
+                    explanationBox.innerHTML = `<p><strong>a = 2f のとき</strong>：レンズの後方 2f の位置に、物体と<span class="text-purple-700 font-semibold">同じ大きさの倒立実像</span>ができます。</p>`;
+                } else if (phys.a > phys.f) {
+                    explanationBox.innerHTML = `<p><strong>f &lt; a &lt; 2f のとき</strong>：レンズの後方に、物体より<span class="text-purple-700 font-semibold">拡大された倒立実像</span>ができます。プロジェクターの原理です。</p>`;
+                } else {
+                    explanationBox.innerHTML = `<p><strong>a &lt; f のとき</strong>：光線はレンズの後ろで広がるため実像はできず、延長線が手前で交わって<span class="text-sky-700 font-semibold">拡大された正立虚像</span>が見えます。虫めがねの原理です。</p>`;
+                }
+            } else {
+                explanationBox.innerHTML = `<p><strong>凹レンズ (f &lt; 0)</strong>：光線を広げる性質があるため、物体の位置にかかわらず、常にレンズの手前（焦点より内側）に<span class="text-sky-700 font-semibold">縮小された正立虚像</span>ができます。</p><p class="text-xs text-slate-500 mt-1">※ 計算では焦点距離 f を負の値として扱います。</p>`;
+            }
+        }
+
+        /**
+         * 線分を描画するヘルパー関数（アニメーション進行度 t: 0〜1 に対応）
+         */
+        function drawSegment(x1, y1, x2, y2, color, lineWidth = 2, isDashed = false, t = 1) {
+            if (t <= 0) return;
+            const curX = x1 + (x2 - x1) * Math.min(t, 1);
+            const curY = y1 + (y2 - y1) * Math.min(t, 1);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lineWidth;
+            if (isDashed) ctx.setLineDash([5, 5]);
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(curX, curY);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        /**
+         * 矢印（物体・像）を描画する関数
+         */
+        function drawArrow(x, yBase, yTip, color, isDashed = false, label = '') {
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 4;
+            if (isDashed) {
+                ctx.setLineDash([6, 4]);
+                ctx.lineWidth = 3;
+            }
+
+            ctx.beginPath();
+            ctx.moveTo(x, yBase);
+            ctx.lineTo(x, yTip);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+            const headLen = 11;
+            const dir = yTip < yBase ? -1 : 1;
+            ctx.beginPath();
+            ctx.moveTo(x, yTip);
+            ctx.lineTo(x - 6, yTip - dir * headLen);
+            ctx.lineTo(x + 6, yTip - dir * headLen);
+            ctx.closePath();
+            ctx.fill();
+
+            if (label) {
+                ctx.font = 'bold 12px "Noto Sans JP", sans-serif';
+                ctx.textAlign = 'center';
+                const labelY = dir === -1 ? yTip - 10 : yTip + 18;
+                ctx.fillText(label, x, labelY);
+            }
+            ctx.restore();
+        }
+
+        /**
+         * レンズの断面形状を描画
+         */
+        function drawLens() {
+            const lensHeight = height * 0.78;
+            const topY = centerY - lensHeight / 2;
+            const bottomY = centerY + lensHeight / 2;
+            const lensThickness = 18;
+
+            ctx.save();
+            // レンズの中心線（屈折面）
+            ctx.beginPath();
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 1;
+            ctx.moveTo(centerX, 15);
+            ctx.lineTo(centerX, height - 15);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // レンズ本体の塗りつぶしと枠線
+            ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+            ctx.strokeStyle = '#0284c7';
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            if (state.lensType === 'convex') {
+                // 凸レンズ（中央が厚い）
+                ctx.moveTo(centerX, topY);
+                ctx.quadraticCurveTo(centerX + lensThickness, centerY, centerX, bottomY);
+                ctx.quadraticCurveTo(centerX - lensThickness, centerY, centerX, topY);
+            } else {
+                // 凹レンズ（中央が薄い）
+                const halfW = 14;
+                const pinch = 4;
+                ctx.moveTo(centerX - halfW, topY);
+                ctx.lineTo(centerX + halfW, topY);
+                ctx.quadraticCurveTo(centerX + pinch, centerY, centerX + halfW, bottomY);
+                ctx.lineTo(centerX - halfW, bottomY);
+                ctx.quadraticCurveTo(centerX - pinch, centerY, centerX - halfW, topY);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        /**
+         * 距離寸法線（両矢印・補助線・ラベル）を描画するヘルパー関数
+         */
+        function drawDimensionLine(x1, x2, y, color, labelText, isDashed = false) {
+            if (!Number.isFinite(x1) || !Number.isFinite(x2) || Math.abs(x2 - x1) < 2) return;
+
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 1.5;
+
+            // 光軸からの垂直補助線（控えめな点線）
+            ctx.save();
+            ctx.setLineDash([2, 3]);
+            ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
+            ctx.beginPath();
+            ctx.moveTo(x1, centerY + 4);
+            ctx.lineTo(x1, y);
+            ctx.moveTo(x2, centerY + 4);
+            ctx.lineTo(x2, y);
+            ctx.stroke();
+            ctx.restore();
+
+            // 寸法線本体
+            if (isDashed) {
+                ctx.setLineDash([4, 3]);
+            }
+            ctx.beginPath();
+            ctx.moveTo(x1, y);
+            ctx.lineTo(x2, y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 両端の矢尻
+            const dir = x2 >= x1 ? 1 : -1;
+            const headLen = 6;
+            const headHalfW = 3.5;
+
+            // x1 側の矢尻
+            ctx.beginPath();
+            ctx.moveTo(x1, y);
+            ctx.lineTo(x1 + dir * headLen, y - headHalfW);
+            ctx.lineTo(x1 + dir * headLen, y + headHalfW);
+            ctx.closePath();
+            ctx.fill();
+
+            // x2 側の矢尻
+            ctx.beginPath();
+            ctx.moveTo(x2, y);
+            ctx.lineTo(x2 - dir * headLen, y - headHalfW);
+            ctx.lineTo(x2 - dir * headLen, y + headHalfW);
+            ctx.closePath();
+            ctx.fill();
+
+            // ラベル背景とテキスト
+            const midX = (x1 + x2) / 2;
+            ctx.font = 'bold 12px "Inter", "Noto Sans JP", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const textWidth = ctx.measureText(labelText).width;
+            const padX = 5;
+            const boxH = 16;
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+            ctx.fillRect(midX - textWidth / 2 - padX, y - boxH / 2, textWidth + padX * 2, boxH);
+
+            ctx.fillStyle = color;
+            ctx.fillText(labelText, midX, y);
+
+            ctx.restore();
+        }
+
+        /**
+         * 全体の描画関数
+         */
+        function draw() {
+            ctx.clearRect(0, 0, width, height);
+
+            const phys = calculatePhysics();
+            updateUI(phys);
+
+            // 1. 光軸の描画
+            ctx.save();
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(0, centerY);
+            ctx.lineTo(width, centerY);
+            ctx.stroke();
+            ctx.restore();
+
+            // 2. レンズの描画
+            drawLens();
+
+            // 3. 焦点 (F, F') の描画
+            const fDist = state.fAbs;
+            const leftFX = centerX - fDist;
+            const rightFX = centerX + fDist;
+
+            ctx.save();
+            ctx.fillStyle = '#0284c7';
+            ctx.font = 'bold 13px "Inter", sans-serif';
+            ctx.textAlign = 'center';
+
+            // 左焦点
+            ctx.beginPath();
+            ctx.arc(leftFX, centerY, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillText('F', leftFX, centerY + 20);
+
+            // 右焦点
+            ctx.beginPath();
+            ctx.arc(rightFX, centerY, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillText("F'", rightFX, centerY + 20);
+            ctx.restore();
+
+            // 物体先端の座標
+            const objX = centerX - phys.a;
+            const objTipY = centerY - phys.h;
+
+            // 4. 光線の描画（アニメーション進行度に対応）
+            const p1 = Math.max(0, Math.min(1, state.animProgress));
+            const p2 = Math.max(0, Math.min(1, state.animProgress - 1));
+            const p3 = Math.max(0, Math.min(1, state.animProgress - 2));
+
+            const edgeRightX = width + 50;
+            const edgeLeftX = -50;
+
+            // --- 光線1（赤）：光軸に平行に進み、レンズで屈折 ---
+            const r1Color = '#ef4444';
+            if (p1 > 0) {
+                const tBefore = Math.min(1, p1 * 2);
+                drawSegment(objX, objTipY, centerX, objTipY, r1Color, 2, false, tBefore);
+
+                if (p1 > 0.5) {
+                    const tAfter = (p1 - 0.5) * 2;
+                    if (state.lensType === 'convex') {
+                        const slope = (centerY - objTipY) / (rightFX - centerX);
+                        const endY = objTipY + slope * (edgeRightX - centerX);
+                        drawSegment(centerX, objTipY, edgeRightX, endY, r1Color, 2, false, tAfter);
+                        if (phys.b < 0 && !phys.isInfinity) {
+                            const backEndY = objTipY + slope * (edgeLeftX - centerX);
+                            drawSegment(centerX, objTipY, edgeLeftX, backEndY, 'rgba(239,68,68,0.5)', 1.5, true, tAfter);
+                        }
+                    } else {
+                        const slope = (objTipY - centerY) / (centerX - leftFX);
+                        const endY = objTipY + slope * (edgeRightX - centerX);
+                        drawSegment(centerX, objTipY, edgeRightX, endY, r1Color, 2, false, tAfter);
+                        drawSegment(centerX, objTipY, leftFX, centerY, 'rgba(239,68,68,0.5)', 1.5, true, tAfter);
+                    }
+                }
+            }
+
+            // --- 光線2（緑）：レンズの中心を直進 ---
+            const r2Color = '#10b981';
+            if (p2 > 0) {
+                const slope2 = (centerY - objTipY) / (centerX - objX);
+                const tBefore = Math.min(1, p2 * 2);
+                drawSegment(objX, objTipY, centerX, centerY, r2Color, 2, false, tBefore);
+
+                if (p2 > 0.5) {
+                    const tAfter = (p2 - 0.5) * 2;
+                    const endY = centerY + slope2 * (edgeRightX - centerX);
+                    drawSegment(centerX, centerY, edgeRightX, endY, r2Color, 2, false, tAfter);
+                    if (phys.b < 0 && !phys.isInfinity) {
+                        const backEndY = centerY + slope2 * (edgeLeftX - centerX);
+                        drawSegment(centerX, centerY, edgeLeftX, backEndY, 'rgba(16,185,129,0.5)', 1.5, true, tAfter);
+                    }
+                }
+            }
+
+            // --- 光線3（青）：焦点を通ってレンズに入り、光軸に平行に進む ---
+            const r3Color = '#3b82f6';
+            if (p3 > 0) {
+                let lensHitY;
+                if (state.lensType === 'convex') {
+                    if (!phys.isInfinity) {
+                        const slope3 = (centerY - objTipY) / (leftFX - objX);
+                        lensHitY = objTipY + slope3 * (centerX - objX);
+                        const tBefore = Math.min(1, p3 * 2);
+                        drawSegment(objX, objTipY, centerX, lensHitY, r3Color, 2, false, tBefore);
+                        if (p3 > 0.5) {
+                            const tAfter = (p3 - 0.5) * 2;
+                            drawSegment(centerX, lensHitY, edgeRightX, lensHitY, r3Color, 2, false, tAfter);
+                            if (phys.b < 0) {
+                                drawSegment(centerX, lensHitY, edgeLeftX, lensHitY, 'rgba(59,130,246,0.5)', 1.5, true, tAfter);
+                            }
+                        }
+                    }
+                } else {
+                    const slope3 = (centerY - objTipY) / (rightFX - objX);
+                    lensHitY = objTipY + slope3 * (centerX - objX);
+                    const tBefore = Math.min(1, p3 * 2);
+                    drawSegment(objX, objTipY, centerX, lensHitY, r3Color, 2, false, tBefore);
+                    if (p3 > 0.5) {
+                        const tAfter = (p3 - 0.5) * 2;
+                        drawSegment(centerX, lensHitY, edgeRightX, lensHitY, r3Color, 2, false, tAfter);
+                        drawSegment(centerX, lensHitY, rightFX, centerY, 'rgba(59,130,246,0.35)', 1.5, true, tAfter);
+                        drawSegment(centerX, lensHitY, edgeLeftX, lensHitY, 'rgba(59,130,246,0.5)', 1.5, true, tAfter);
+                    }
+                }
+            }
+
+            // 5. 像の描画（光線が出揃ったタイミング、または通常表示時）
+            if (!phys.isInfinity && state.animProgress >= 2.8) {
+                const imgX = centerX + phys.b;
+                const imgTipY = centerY - phys.hImg;
+                if (phys.b > 0) {
+                    drawArrow(imgX, centerY, imgTipY, '#7e22ce', false, '実像');
+                } else {
+                    drawArrow(imgX, centerY, imgTipY, 'rgba(126, 34, 206, 0.55)', true, '虚像');
+                }
+            }
+
+            // 6. 物体の描画（最前面）
+            drawArrow(objX, centerY, objTipY, '#1e293b', false, '物体');
+
+            // 7. 距離 a と b の寸法線描画（2F / 2F' は非表示のまま）
+            const dimAY = Math.min(height - 34, centerY + 54);
+            drawDimensionLine(objX, centerX, dimAY, '#334155', `a = ${phys.a}`, false);
+
+            if (!phys.isInfinity && state.animProgress >= 2.8) {
+                const imgX = centerX + phys.b;
+                const isVirtual = phys.b < 0;
+                // 虚像(b < 0)でaと重なりやすい場合は少し下段にずらして視認性を確保
+                const dimBY = isVirtual ? Math.min(height - 16, dimAY + 24) : dimAY;
+                const bColor = '#7e22ce';
+                const bLabel = `b = ${phys.b.toFixed(1)}`;
+                drawDimensionLine(centerX, imgX, dimBY, bColor, bLabel, isVirtual);
+            }
+        }
+
+        /**
+         * アニメーションループ
+         */
+        function animateLoop(timestamp) {
+            if (!state.isAnimating) return;
+            if (!state.lastTime) state.lastTime = timestamp;
+            const dt = (timestamp - state.lastTime) / 1000;
+            state.lastTime = timestamp;
+
+            state.animProgress += dt * 1.25;
+
+            if (state.animProgress >= 3) {
+                state.animProgress = 3;
+                state.isAnimating = false;
+                draw();
+                return;
+            }
+
+            draw();
+            requestAnimationFrame(animateLoop);
+        }
+
+        // イベントリスナー
+        btnConvex.addEventListener('click', () => {
+            state.lensType = 'convex';
+            btnConvex.className = 'px-4 py-2.5 sm:py-2 rounded-lg text-sm font-semibold transition-all bg-white text-blue-600 shadow-sm min-h-[44px]';
+            btnConcave.className = 'px-4 py-2.5 sm:py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 min-h-[44px]';
+            state.isAnimating = false;
+            state.animProgress = 3;
+            draw();
+        });
+
+        btnConcave.addEventListener('click', () => {
+            state.lensType = 'concave';
+            btnConcave.className = 'px-4 py-2.5 sm:py-2 rounded-lg text-sm font-semibold transition-all bg-white text-blue-600 shadow-sm min-h-[44px]';
+            btnConvex.className = 'px-4 py-2.5 sm:py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 min-h-[44px]';
+            state.isAnimating = false;
+            state.animProgress = 3;
+            draw();
+        });
+
+        btnAnimate.addEventListener('click', () => {
+            state.isAnimating = true;
+            state.animProgress = 0;
+            state.lastTime = 0;
+            requestAnimationFrame(animateLoop);
+        });
+
+        function handleSliderInput() {
+            state.a = Number(sliderA.value);
+            state.fAbs = Number(sliderF.value);
+            state.h = Number(sliderH.value);
+            state.isAnimating = false;
+            state.animProgress = 3;
+            draw();
+        }
+
+        sliderA.addEventListener('input', handleSliderInput);
+        sliderF.addEventListener('input', handleSliderInput);
+        sliderH.addEventListener('input', handleSliderInput);
+
+        /**
+         * キャンバス上のポインター操作（タッチ/マウス共通）：物体を左右にドラッグして距離 a を変更
+         */
+        function getPointerPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: e.clientX - rect.left,
+                y: e.clientY - rect.top
+            };
+        }
+
+        function updateObjectDistanceFromX(x) {
+            const minA = Number(sliderA.min);
+            const maxA = Math.min(Number(sliderA.max), Math.max(minA, Math.floor(centerX - 16)));
+            const rawA = centerX - x;
+            const clampedA = Math.max(minA, Math.min(maxA, Math.round(rawA)));
+            state.a = clampedA;
+            sliderA.value = String(clampedA);
+            state.isAnimating = false;
+            state.animProgress = 3;
+            draw();
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            const pos = getPointerPos(e);
+            const objX = centerX - state.a;
+            const hitMargin = 36; // タブレットでも掴みやすい広めの当たり判定
+            if (Math.abs(pos.x - objX) <= hitMargin && pos.y >= centerY - state.h - 24 && pos.y <= centerY + 36) {
+                state.isDraggingObject = true;
+                canvas.setPointerCapture(e.pointerId);
+                updateObjectDistanceFromX(pos.x);
+            }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (!state.isDraggingObject) return;
+            const pos = getPointerPos(e);
+            updateObjectDistanceFromX(pos.x);
+        });
+
+        function stopDraggingObject(e) {
+            if (!state.isDraggingObject) return;
+            state.isDraggingObject = false;
+            if (e && canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) {
+                canvas.releasePointerCapture(e.pointerId);
+            }
+        }
+
+        canvas.addEventListener('pointerup', stopDraggingObject);
+        canvas.addEventListener('pointercancel', stopDraggingObject);
+
+        window.addEventListener('resize', resizeCanvas);
+
+        window.onload = () => {
+            resizeCanvas();
+        };
+    </script>
+</body>
+</html>
